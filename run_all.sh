@@ -15,9 +15,11 @@
 #                     가제보 창을 닫고, 창이 닫히면 런치가 가제보 전체를 끔. 2026-12-12 두 번 겪음)
 #     TP_CAM_SAVE     1 이면 게이트 인지 그림을 results/cam 에 2 초마다 남김 (보고서 · 확인용)
 #     MATLAB_EXE      --matlab · offline 에서만 씀. 기본 Windows 의 R2026a
+#     TRIAL           번호를 주면 (--matlab) 끝난 뒤 판정 · 보고서 · 접촉 기록을 results/trials/t<번호>/ 에 따로 둠
+#                     다섯 번 모은 뒤 MATLAB 에서  TP_trials  → results/TP_trials.md (반복 시행 집계표)
 #
 #   띄우는 것
-#     1. 가제보 — 제공 월드 haeyangnuri, 배를 출발선 (북 -32, 동 0, 북향) 에. MATLAB 의 첫 추력 지령에 배를 풂 (/vrx/release)
+#     1. 가제보 — 제공 월드 haeyangnuri, 배를 출발선 (북 -32, 동 0, 북향) 에. 배는 묶어 둠 — Run 직전에 bash release.sh
 #     2. 인지 노드 — perception/obstacle_avoider.py (점군 -> 회피 지령)
 #                    perception/gate_detector.py   (카메라 -> 게이트 중심 방위)
 #                    perception/placard_detector.py (카메라 -> 지정 표식 방위)
@@ -64,10 +66,11 @@ RUNID="tp$$"; echo "$RUNID" > "$LOGD/run_id"
 echo "텀프로젝트 — 실행 번호 $RUNID · ROS_DOMAIN_ID=$ROS_DOMAIN_ID · GZ_PARTITION=$GZ_PARTITION"
 T0=$(date +%s)
 
+GZMODE=gui
 #  ── 1. 가제보 ─────────────────────────────────────────────────────────────────
 if [ -z "${HEADLESS:-}" ]; then
   ( cd "$COURSE/TP_haeyang" && exec setsid env TP_RUN=$RUNID START_X=0 START_Y=-32 START_YAW=1.5708 \
-      bash run_haeyang.sh lite gui ) > "$LOGD/gz.log" 2>&1 &
+      bash run_haeyang.sh lite "$GZMODE" ) > "$LOGD/gz.log" 2>&1 &
 else
   #  창 없이 — 제공 스크립트의 headless 는 서버 렌더러가 ogre2 라 WSL 에서 카메라가 안 나오고
   #  15 분쯤 뒤 d3d12 안에서 죽음 (2026-12-12). 같은 명령을 받아 서버 렌더러만 ogre 로 바꿔 띄움
@@ -82,17 +85,10 @@ ok=0
 for i in $(seq 1 90); do gz topic -l 2>/dev/null | grep -q /model/platform/detachable_joint/state && { ok=1; break; }; sleep 2; done
 if [ $ok = 0 ]; then echo "오류: 가제보가 3 분 안에 뜨지 않음 — $LOGD/gz.log"; bash "$HERE/stop.sh"; exit 2; fi
 sleep 8
-#  배는 MATLAB 이 **첫 추력 지령**을 보낼 때 푼다 — 뜨자마자 풀면 Run 을 누르기까지 몇 분 동안
-#  바람 · 물결에 밀려 출발선에서 벗어남 (2026-12-12: 동쪽 −4 m 로 밀려 1 번 게이트를 40° 로 비스듬히 지나
-#  초록 부표 0.32 m 까지). 그때까지는 출발대에 묶여 제자리
-#  풀자마자 출발선 (동 0 · 북 -32 · 북향) 에 다시 놓음 — 묶여 있어도 출발대째 몇 m 밀려 있기 때문
-#  (2026-12-12: 동 -2.9 m). 강의 goto.sh 와 같은 set_pose 서비스
-setsid env TP_RUN=$RUNID bash -c 'gz topic -e -t /wamv/thrusters/left/thrust -n 1 > /dev/null 2>&1 &&
-  gz topic -t /vrx/release -m gz.msgs.Empty -p "" && echo "배를 풀었다 $(date +%T)" &&
-  gz service -s /world/haeyangnuri/set_pose --reqtype gz.msgs.Pose --reptype gz.msgs.Boolean --timeout 3000 \
-     --req "name: \"wamv\", position: {x: 0.0, y: -32.0, z: 0.0}, orientation: {z: 0.70710678, w: 0.70710678}" &&
-  echo "출발선에 놓았다 $(date +%T)"' > "$LOGD/release.log" 2>&1 &
-echo "1. 가제보 · RTF $(timeout 5 gz topic -e -t /stats -n 1 | grep real_time_factor | awk '{print $2}') · 배는 출발대에 묶어 둠 (첫 추력 지령에 풂)"
+#  배는 풀지 않음 — 출발대에 묶어 둔 채로 둠. Run 직전에 손으로  bash release.sh  (한 줄)
+#  (전에는 MATLAB 의 첫 추력 지령에 자동으로 풀었으나, 출발 순간 MATLAB 이 몇 초 멈추면
+#   풀린 배가 첫 지령 그대로 돌아 1 번 게이트 빨강 부표에 걸림 — 2026-12-15 세 번)
+echo "1. 가제보 · RTF $(timeout 5 gz topic -e -t /stats -n 1 | grep real_time_factor | awk '{print $2}') · 배는 출발대에 묶어 둠 (bash release.sh 로 풂)"
 
 #  ── 2. 인지 노드 ──────────────────────────────────────────────────────────────
 for i in $(seq 1 30); do ros2 topic list 2>/dev/null | grep -q lidar_wamv_sensor/points && break; sleep 2; done
@@ -123,8 +119,18 @@ echo "3. 접촉 기록 — results/contacts.txt   ($(( $(date +%s) - T0 )) s)"
 
 if [ "$MODE" = --matlab ]; then
   echo "MATLAB — TP_vrx_run"
+  rm -f "$LOGD/go"
+  #  배는 MATLAB 이 sim 에 들어가기 직전 (TP_vrx_run 이 results/logs/go 를 남김) 에 풀고 출발선에 다시 놓음.
+  #  손으로 할 때와 같은 순서 — bash release.sh 뒤 Run. 2026-12-16 VRX 5 회가 이 순서로 전부 완주 · 접촉 0
+  ( for i in $(seq 1 1200); do [ -f "$LOGD/go" ] && break; sleep 0.5; done
+    bash "$HERE/release.sh" ) > "$LOGD/release.log" 2>&1 &
   matlab_run "TP_vrx_run" | tee "$LOGD/vrx.log"
   bash "$HERE/stop.sh"
+  if [ -n "${TRIAL:-}" ]; then
+    TD="$RES/trials/t$TRIAL"; mkdir -p "$TD"
+    cp "$RES/TP_vrx_report.md" "$RES/TP_vrx.mat" "$RES/TP_vrx_map.png" "$RES/TP_vrx_ts.png" "$RES/contacts.txt" "$LOGD/vrx.log" "$TD/" 2>/dev/null
+    echo "시행 $TRIAL — results/trials/t$TRIAL 에 남김"
+  fi
   exit 0
 fi
 
@@ -133,6 +139,7 @@ cat <<EOF
 다 떴다. 이제 MATLAB 에서
   >> cd('$(wslpath -w "$HERE" 2>/dev/null || echo "$HERE")')
   >> setup
+  (WSL)  bash release.sh       % 배를 풀고 출발선에 놓음 — Run 누르기 바로 전에
   >> open_system('TP_1_vrx')      % Run 을 누름 — Finish 에 들면 스스로 멈추고 results/TP_vrx_report.md 를 씀
      (또는 >> TP_vrx_run   — RTF 를 재어 페이싱을 맞춘 뒤 같은 일을 함)
 끝나면

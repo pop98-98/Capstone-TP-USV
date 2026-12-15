@@ -12,3 +12,7 @@ results/cam/
 results/logs/
 results/*.mat
 results/contacts*.txt
+results/rec/
+results/trials/*/vrx.log
+results/*.log
+results/TP_run_raw.mp4

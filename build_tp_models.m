@@ -265,6 +265,12 @@ c = strjoin({
 'i0 = tt(t,3);  i1 = tt(t,4);  Dl = tt(t,7);  R = tt(t,8);'
 'if t ~= last'
 '    k = i0;  sN = x;  sE = y;  done = 0;  last = t;'
+'    %  들어선 자리가 i0 번 점에서 4 m 안이면 그 점은 지난 것으로 침 — 첫 다리가 i0 -> i0+1 선이 됨'
+'    %  (2026-12-15 VRX: 배를 일찍 풀어 출발선에서 서쪽으로 1.8 m 밀린 채 시작하자, 1.8 m 옆의 출발점을'
+'    %   찾아 동쪽으로 +110 도 돌다가 1 번 게이트 빨강 부표에 부딪침. 이제는 출발선->1 번 게이트 선에 LOS 로 붙음)'
+'    if i0 < i1 && sqrt((wn(i0) - x)^2 + (we(i0) - y)^2) < 4'
+'        sN = wn(i0);  sE = we(i0);  k = i0 + 1;'
+'    end'
 'end'
 'if k == i0'
 '    pN = sN;  pE = sE;'
@@ -559,7 +565,7 @@ L('ModeDly/1','ModeSwitch/1');  L('TaskDly/1','ModeSwitch/2');  L('TT/1','ModeSw
 src = {'psi_los','psi_lo','href','dref','psi_oa','u_oa','oa','x_n','y_n','psi','r_lo','cam_b','cam_ok'};
 for k = 1:numel(src), L([src{k} '/1'], sprintf('ModeSwitch/%d', k+3)); end
 add_block('simulink/Sources/Constant', [ss '/CamTasks'], 'Value','cam_tasks',    'Position', [700 330 790 355]);
-add_block('simulink/Sources/Constant', [ss '/CamMax'],   'Value','cam_gate_max', 'Position', [700 380 790 405]);
+add_block('simulink/Sources/Constant', [ss '/CamMax'],   'Value','[cam_gate_max cam_w cam_tau Ts_ctrl]', 'Position', [700 380 790 405]);
 L('CamTasks/1', sprintf('ModeSwitch/%d', numel(src)+4));
 L('CamMax/1',   sprintf('ModeSwitch/%d', numel(src)+5));
 o = {'psi_ref','u_ref','x_ref','y_ref','gate_p','gate_u','r_ref','cam_used'};
@@ -603,22 +609,32 @@ c = strjoin({
 '%  mode 4 접안      위치제어 — 접안 3단계 기준점'
 '%  mode 5 LOS+회피  회피기가 막혔다(oa) 하면 회피 방위각과 회피 속력, 아니면 LOS'
 '%  gate_u 와 gate_p 는 동시에 1 이 되지 않는다 — OuterLoop 이 둘을 더해 모드를 가른다'
-'%  게이트 구간(cam_tasks) — 카메라가 적·녹 쌍을 보고 있으면 그 중심 방위로 (요구조건 3-1)'
+'%  게이트 구간(cam_tasks) — 카메라가 본 적·녹 쌍 중심 방위로 LOS 선수각을 고침 (요구조건 3-1)'
 '%    psi_cam = psi + cam_b   (cam_b 선수 기준, 우현 + = NED 시계 + 와 같은 방향)'
+'%    psi_ref = psi_los + dc,  dc 는 cam_w*(psi_cam - psi_los) 를 시상수 cam_tau 로 따라감 (쌍이 안 보이면 0 으로)'
+'%    cam_max = [버림 각, cam_w, cam_tau, Ts]. 예전에는 쌍이 보이면 psi_cam 으로 통째로 바꿔 탔음 —'
+'%    VRX 에서 쌍이 0.5 s 단위로 깜박여 지령이 ±20° 튀고 5 번 게이트를 넘쳐 가 선미가 초록 부표 0.04 m 까지 (2026-12-15)'
 '%    지도 LOS 선수각과 cam_max 넘게 다르면 다른 물체를 쌍으로 본 것 — 버리고 LOS'
 '%    쌍이 안 보이면 (게이트에 바짝 붙어 부표가 화면 밖으로 나간 순간 등) LOS 로 이어감'
+'persistent dc'
+'if isempty(dc), dc = 0; end'
 'psi_ref = psi;  u_ref = 0;  x_ref = x;  y_ref = y;  gate_p = 0;  gate_u = 0;  r_ref = 0;  cam_used = 0;'
 't = round(task);  ur = 0;'
 'if t >= 1 && t <= size(tt,1), ur = tt(t,2); end'
 'md = round(mode);'
 'if md == 1'
 '    psi_ref = psi_los;  u_ref = ur;  gate_u = 1;'
-'    if cam_ok > 0.5 && any(t == cam_tasks)'
-'        pc = psi + cam_b;  pc = atan2(sin(pc), cos(pc));'
-'        d = pc - psi_los;  d = atan2(sin(d), cos(d));'
-'        if abs(d) < cam_max'
-'            psi_ref = pc;  cam_used = 1;'
+'    dt = 0;'
+'    if any(t == cam_tasks)'
+'        if cam_ok > 0.5'
+'            pc = psi + cam_b;  pc = atan2(sin(pc), cos(pc));'
+'            d = pc - psi_los;  d = atan2(sin(d), cos(d));'
+'            if abs(d) < cam_max(1), dt = cam_max(2)*d;  cam_used = 1; end'
 '        end'
+'        dc = dc + cam_max(4)/(cam_max(3) + cam_max(4))*(dt - dc);'
+'        psi_ref = atan2(sin(psi_los + dc), cos(psi_los + dc));'
+'    else'
+'        dc = 0;'
 '    end'
 'elseif md == 2'
 '    psi_ref = psi_lo;   u_ref = ur;  gate_u = 1;  r_ref = r_lo;'
@@ -1095,7 +1111,11 @@ sl_fcn(s, 'Cam', strjoin({
   '%  보이는 것 — 화각 안 · 거리 안. 쌍 규칙 — 빨강이 오른쪽, 거리비 2 이하 (면적비 4 = 거리비 2)'
   '%  여럿이면 겉보기 크기(1/거리^2) 합이 가장 큰 쌍 = 가장 가까운 게이트'
   'cx = x + p(1)*cos(psi);  cy = y + p(1)*sin(psi);'
+  'persistent n'
+  'if isempty(n), n = 0; end'
+  'n = n + 1;'
   'cam_b = 0;  cam_ok = 0;  best = 0;'
+  'if numel(p) >= 5 && p(5) > 0.5 && mod(floor(n/10), 2) == 1, return; end   % 시험용 깜박임 (cam_flick) — 0.5 s 켜고 0.5 s 끔'
   'for i = 1:size(red,1)'
   '    [br, dr] = look(red(i,:), cx, cy, psi);'
   '    if abs(br) > p(2) || dr < p(3) || dr > p(4), continue; end'
@@ -1116,7 +1136,7 @@ sl_fcn(s, 'Cam', strjoin({
   'end'}, newline));
 add_block('simulink/Sources/Constant', [s '/Red'], 'Value','cam_red', 'Position',[120 160 190 185]);
 add_block('simulink/Sources/Constant', [s '/Grn'], 'Value','cam_grn', 'Position',[120 200 190 225]);
-add_block('simulink/Sources/Constant', [s '/Prm'], 'Value','cam_prm', 'Position',[120 240 190 265]);
+add_block('simulink/Sources/Constant', [s '/Prm'], 'Value','[cam_prm cam_flick]', 'Position',[120 240 190 265]);
 L = @(a,b) add_line(s, a, b, 'autorouting','on');
 L('x_n/1','Cam/1');  L('y_n/1','Cam/2');  L('psi/1','Cam/3');
 L('Red/1','Cam/4');  L('Grn/1','Cam/5');  L('Prm/1','Cam/6');

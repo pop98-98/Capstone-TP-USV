@@ -31,7 +31,7 @@ if nargin == 0
 end
 if ischar(v) || isstring(v)
     switch char(v)
-        case 'init',  G = build();
+        case 'init',  G = build();  warm(G);
         case 'save'
             if ~isempty(G) && isvalid(G.fig), exportgraphics(G.fig, t, 'Resolution', 110); end
     end
@@ -137,9 +137,20 @@ if isfield(crs, 'bays_e')
     [la, lo] = ll(G, crs.dock_in*ones(1, 3), crs.bays_e);
     geoplot(G.gx, la, lo, 's', 'Color', [.3 .8 1], 'MarkerSize', 9, 'LineWidth', 1.5);
 end
+%  예상 항적 — 요구조건 1 장 그림과 같은 꼴 (파랑 점선 · 구간 번호 ①~⑦)
+%  게이트 · WP1 · 도크 들어갔다 나옴 · 부표 셋을 한 바퀴씩 · WP2 · 장애물 구간 지그재그 · 종료 게이트
 if ~isempty(wp)
-    [la, lo] = ll(G, [crs.start(1); wp(:, 1)], [crs.start(2); wp(:, 2)]);
-    geoplot(G.gx, la, lo, ':', 'Color', [1 1 1], 'LineWidth', 1.0);
+    P = plan_path(B, crs, wp);
+    [la, lo] = ll(G, P(:, 1), P(:, 2));
+    geoplot(G.gx, la, lo, '--', 'Color', [.35 .6 1], 'LineWidth', 1.5);
+    lab = {[-14 4], wp(8,:) + [1 4], [B('dock_n', 26.15) - 6, 5], [], wp(11,:) + [2 4], [-28 -44], [-39 -74]};
+    if isfield(crs, 'green') && isfield(crs, 'yellow'), lab{4} = (crs.green + crs.yellow)/2 + [0 4]; end
+    for k = 1:7
+        if isempty(lab{k}), continue; end
+        [la, lo] = ll(G, lab{k}(1), lab{k}(2));
+        text(G.gx, la, lo, sprintf('%d', k), 'Color', 'w', 'FontWeight', 'bold', 'FontSize', 10, ...
+             'HorizontalAlignment', 'center', 'BackgroundColor', [.15 .3 .85], 'Margin', 1);
+    end
 end
 th = linspace(0, 2*pi, 61);
 for f = {'wp1', 'wp2'}
@@ -153,7 +164,7 @@ G.hTrail = geoplot(G.gx, NaN, NaN, '-', 'Color', [1 .92 .1], 'LineWidth', 2.0);
 G.hHull  = geoplot(G.gx, NaN, NaN, '-', 'Color', [.1 .95 1], 'LineWidth', 2.2);
 G.hHead  = geoplot(G.gx, NaN, NaN, '-', 'Color', [1 .2 .2], 'LineWidth', 2.0);
 G.hRef   = geoplot(G.gx, NaN, NaN, 'x', 'Color', [1 .4 1], 'MarkerSize', 10, 'LineWidth', 2);
-title(G.gx, '노랑 GPS 항적 · 하늘색 선체 · 빨강 선수 방향 · 분홍 × 위치 지령 · 흰 점선 가상경계선', 'FontSize', 10);
+title(G.gx, '파랑 점선 예상 항적 (①~⑦ 구간) · 노랑 GPS 항적 · 하늘색 선체 · 빨강 선수 · 분홍 × 위치 지령 · 흰 점선 가상경계선', 'FontSize', 10);
 
 % --- 오른쪽 그래프 넷 — 지령 대비 실제 (D4~D7) ------------------------------
 x0 = 0.585;  wd = 0.395;  ht = 0.170;  yb = [0.775 0.545 0.315 0.075];
@@ -293,3 +304,37 @@ end
 function s = ternary(c, a, b)
 if c, s = a; else, s = b; end
 end
+
+% =====================================================================
+function warm(G)
+% 녹화할 때 — 첫 getframe · 폴더 만들기 · JPEG 쓰기를 Run 전에 한 번 해 둠
+% 첫 장을 주행 중에 뜨면 MATLAB 이 몇 초 멈추고, 그동안 가제보는 실시간으로 흘러
+% 막 풀린 배가 첫 추력 지령 그대로 돌아 버림 (2026-12-15: 1 번 게이트 빨강 부표에 걸림)
+rec = getappdata(0, 'TP_rec');
+if ~isstruct(rec), return; end
+if ~isfolder(rec.dir), mkdir(rec.dir); end
+drawnow;
+fr = getframe(G.fig);
+f = fullfile(rec.dir, 'warm.jpg');
+imwrite(fr.cdata, f, 'Quality', 90);  delete(f);
+end
+
+% =====================================================================
+function P = plan_path(B, crs, wp)
+% 예상 항적 [북 동] — setup 의 웨이포인트 · 유지점 · 선회표 · 장애물 사이 길을 임무 순서대로 이음
+%   그림용일 뿐 제어에는 쓰지 않음 (장애물 구간은 가제보에서 라이다 계획기가 실제 길을 정함)
+P = wp(1:9, :);                                            % 출발 · 게이트 여섯 · WP1 · 도킹으로
+kt = [];  if isfield(crs, 'bay_names'), kt = find(strcmp(crs.bay_names, B('dock_target', '')), 1); end
+be = 0;  if ~isempty(kt) && isfield(crs, 'bays_e'), be = crs.bays_e(kt); end
+dn = B('dock_n', 26.15);  an = dn - B('L_app', 10);
+P = [P; an be; dn be; an be; wp(10, :)];                   % 도크 베이 안으로 들어갔다 나옴
+L = B('loiter_tab', zeros(0, 7));
+for k = 1:size(L, 1)                                       % 부표 셋 — 들어선 쪽에서 한 바퀴
+    c = L(k, 1:2);  r = L(k, 3);  sg = sign(L(k, 4));  if sg == 0, sg = 1; end
+    a0 = atan2(P(end, 2) - c(2), P(end, 1) - c(1));
+    a  = a0 + sg*linspace(0, 2*pi, 49)';
+    P  = [P; c(1) + r*cos(a), c(2) + r*sin(a)];            %#ok<AGROW>
+end
+P = [P; wp(11:12, :); B('obs_ref', zeros(0, 2)); wp(13:end, :)];
+end
+

@@ -39,6 +39,7 @@ in  = in.setModelParameter('PacingRate', num2str(RTF));
 fprintf('3) TP_1_vrx 실행 (페이싱 %.3f)\n', RTF);
 assignin('base', 'tp_in_runfile', true);       % StopFcn 의 자동 판정을 건너뜀 (추력 0 은 StopFcn 이 보냄)
 c = onCleanup(@() assignin('base', 'tp_in_runfile', false));
+fclose(fopen(fullfile(b('tp_results'), 'logs', 'go'), 'w'));   % run_all.sh --matlab 이 이것을 보고, 모델이 몇 초 돈 뒤 release.sh (배 풀기)
 w = tic;  out = sim(in);  wall = toc(w);
 fprintf('   시뮬 %.0f s / 벽시계 %.0f s\n', out.log_task.Time(end), wall);
 R = TP_judge(out);

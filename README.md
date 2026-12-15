@@ -15,6 +15,14 @@ perception/search_detector.py   --/tp/buoy (부표 색 · 선회 방향)-->  Buo
 perception/obstacle_avoider.py  --/vfh/command · /vfh/oa_flag-->  AvoidSeam  (장애물 구간 — 라이다 격자 경로계획)
 ```
 
+**발표자료** `TP_발표.pptx` · **녹화영상** `video/TP_run_full.mp4` · **소스코드** Simulink `TP_1_vrx.slx` (+ `build_tp_models.m` · `setup.m`) · ROS 2 `perception/*.py`
+
+| 바로가기 | |
+|---|---|
+| ROS 2 쪽 실행 방법 | [2-1](#2-1-ros-2-쪽--가제보--인지-노드-wsl) |
+| Simulink 쪽 실행 방법 | [2-2](#2-2-simulink-쪽--모델-준비--run-matlab) |
+| 파일별 기능 | [4 장](#4-파일별-기능) |
+
 ## 0. 제출물 (요구조건 8-1)
 
 | 번호 | 제출물 | 이 저장소의 자리 | 상태 |
@@ -25,12 +33,12 @@ perception/obstacle_avoider.py  --/vfh/command · /vfh/oa_flag-->  AvoidSeam  (�
 | 4 | 실행 스크립트 | `run_all.sh` | 있음 |
 | 5 | 종료 스크립트 | `stop.sh` | 있음 |
 | 6 | `README.md` | 이 파일 | 있음 |
-| 7 | Simulink 화면 캡처 | `img/` — 최상위 · 유도 · 미션 · Stateflow 차트 · 아우터 · 이너 (추력배분) · 추진기 · 이음새 · GCS. 다시 뽑기 `TP_export_img` | 있음 |
-| 8 | GCS | `TP_gcs_tp.m` (Run 하면 뜸) · 마지막 화면 `results/gcs_final.png` | 화면 녹화 **없음** |
-| 9 | 연속 완주 녹화 | — | **없음** |
-| 10 | 실시간 플롯 녹화 | — | **없음** |
-| 11 | 반복 시행 집계표 (5 회) | — | **없음** |
-| 12 | 보고서 | — | **없음** |
+| 7 | Simulink 화면 캡처 | `img/` — 최상위 `TP_1_vrx.png` · 유도 `__Guidance` · 제어 `__OuterLoop` · `__InnerLoop` · 추력배분 `__Thrusters` · Stateflow 차트 `__MissionFSM` 외. 다시 뽑기 `TP_export_img` | 있음 |
+| 8 | GCS | `TP_gcs_tp.m` (Run 하면 뜸) · 마지막 화면 `results/gcs_final.png` · 녹화는 9 번 영상 오른쪽 | 있음 |
+| 9 | 연속 완주 녹화 | `video/TP_run_full.mp4` — 왼쪽 가제보 · 오른쪽 GCS, 출발선부터 종료 게이트까지 끊지 않은 한 번 (실시간 8 분 25 초, 2026-12-16 · 완주 417.4 s · 접촉 0) | 있음 |
+| 10 | 실시간 플롯 녹화 | 같은 영상 — GCS 오른쪽 그래프 넷 (D4~D7 지령 대비 실제) 이 주행과 함께 움직임 | 있음 |
+| 11 | 반복 시행 집계표 (5 회) | `results/TP_trials.md` · 시행별 원자료 `results/trials/t1`~`t5` | 있음 |
+| 12 | 보고서 · 발표 | `REPORT.md` (설계 · 결과 · **실패 분석** · **재현 절차**) · 발표자료 `TP_발표.pptx` (10 장, 끝 장 자체 채점표) | 있음 |
 
 ## 1. 설치 — 필요한 것
 
@@ -54,17 +62,42 @@ perception/obstacle_avoider.py  --/vfh/command · /vfh/oa_flag-->  AvoidSeam  (�
 | `HEADLESS` | (없음) | 1 이면 가제보 창 없이 — 자리를 비우고 돌릴 때. 화면이 잠에서 깨면 WSLg 가 창을 닫아 가제보가 통째로 꺼짐 |
 | `TP_CAM_SAVE` | (없음) | 1 이면 게이트 인지 그림을 `results/cam/` 에 2 초마다 |
 
-**① WSL — 월드 · 배 · 인지 노드**
+### 2-1. ROS 2 쪽 — 가제보 · 인지 노드 (WSL)
+
+**① 월드 · 배 · 인지 노드 넷**
 
 ```bash
 bash run_all.sh
 ```
 
-- 가제보가 출발선 (북 −32, 동 0, 북향) 에 배를 띄움 → 인지 노드 둘 → 접촉 기록. 1~2 분 뒤 `다 떴다` 가 찍힘
-- 배는 **MATLAB 이 첫 추력 지령을 보낼 때** 풀리고, 곧바로 출발선 (동 0 · 북 −32 · 북향) 에 다시 놓임 (`set_pose`, 강의 `goto.sh` 와 같은 서비스)
-  - 묶여 있어도 출발대째 2~3 m 밀려 있어, 그대로 출발하면 1 번 게이트로 비스듬히 들어가 초록 부표에 0.27 m 까지 붙었음
+- 가제보가 출발선 (북 −32, 동 0, 북향) 에 배를 띄움 → 인지 노드 넷 → 접촉 기록. 1~2 분 뒤 `다 떴다` 가 찍힘
+- 손으로 따로 띄울 때 (같은 일)
 
-**② MATLAB — 모델 준비 후 Run**
+```bash
+# 터미널 1 — 가제보 · 배
+cd ~/Capstone-Design/1_2026-2학기_강의자료/60-텀프로젝트/TP_haeyang && export ROS_DOMAIN_ID=7 GZ_PARTITION=hy1 && bash run_haeyang.sh lite gui
+```
+
+```bash
+# 터미널 2 — 인지 노드 넷 (넷 다 떠야 함 — 하나라도 빠지면 그 구간을 LOS 로만 감)
+cd <이 저장소> && export ROS_DOMAIN_ID=7 GZ_PARTITION=hy1 PYTHONNOUSERSITE=1 && source /opt/ros/humble/setup.bash && { python3 perception/obstacle_avoider.py & python3 perception/gate_detector.py & python3 perception/placard_detector.py --ros-args -p target:=green_circle & python3 perception/search_detector.py; }
+```
+
+- 확인 — `ros2 node list | grep tp_` 에 `tp_obstacle_avoider` · `tp_gate_detector` · `tp_placard_detector` · `tp_search_detector` 넷
+- 배는 출발대에 **묶인 채로** 둠
+
+**② 배 풀기 — Simulink Run 바로 전에 한 줄**
+
+```bash
+bash release.sh
+```
+
+- `/vrx/release` 로 배를 풀고 곧바로 출발선 (동 0 · 북 −32 · 북향) 에 다시 놓음 (`set_pose`, 강의 `goto.sh` 와 같은 서비스)
+  - 묶여 있어도 출발대째 2~3 m 밀려 있어, 그대로 출발하면 1 번 게이트로 비스듬히 들어감
+  - 풀고 Run 을 누르기까지 1~2 m 밀려도 됨 — 유도가 출발선 → 1 번 게이트 직선에 붙어 감 (REPORT.md 5 장 10 번)
+
+### 2-2. Simulink 쪽 — 모델 준비 · Run (MATLAB)
+
 
 ```matlab
 cd <이 저장소>          % 예) \\wsl.localhost\Ubuntu-22.04\home\<계정>\<저장소>
@@ -74,8 +107,11 @@ open_system('TP_1_vrx') % 그리고 Run
 
 - Finish 에 들면 스스로 멈춤 (약 8 분). 멈추면 추력 0 을 보내고 판정 · 보고서 · 그림을 남김
 - `TP_vrx_run` 을 치면 같은 일을 함 — 실행 직전에 RTF 를 재어 페이싱을 맞춤
+- `setup` 은 MATLAB 을 켤 때마다 한 번 (안 쳐도 Run 이 InitFcn 에서 부르지만, 그러면 준비 1 분이 Run 뒤에 지나감)
+- 한 줄로 — `bash run_all.sh --matlab` (띄움 → 배 풀기 → TP_vrx_run → stop.sh)
+- 반복 시행 — `bash run_all.sh && bash release.sh && bash tools/run_trials.sh 5` → MATLAB `TP_trials` → `results/TP_trials.md`
 
-**③ WSL — 끝낼 때 (반드시)**
+### 2-3. 끝낼 때 (반드시, WSL)
 
 ```bash
 bash stop.sh
@@ -84,7 +120,7 @@ bash stop.sh
 - `run_all.sh` 가 띄운 것만 끔 (`gz sim` 포함). 접촉 건수를 보임
 - 강의 자료의 `stop_vrx.sh` 는 프로세스 이름으로 끄므로 남의 가제보까지 끔 — 쓰지 않음
 
-**가제보 없이 — 오프라인 쌍둥이**
+### 2-4. 가제보 없이 — 오프라인 쌍둥이
 
 ```matlab
 setup
@@ -106,7 +142,7 @@ TP_offline_run          % 또는 open_system('TP_0_offline') 후 Run
   - 모델의 `LivePlots` Scope — 같은 네 쌍을 칸을 나눠
 - GCS 를 끄려면 `setup.m` 의 `gcs_on = 0` (모델 · 결과는 같음)
 
-## 4. 파일
+## 4. 파일별 기능
 
 | 파일 | 역할 |
 |---|---|
@@ -117,10 +153,13 @@ TP_offline_run          % 또는 open_system('TP_0_offline') 후 Run
 | `TP_gcs_tp.m` | **GCS** — 위성지도 (Esri 타일, 인터넷 필요 · 못 받으면 지형도로) 위 항적 · 선수방향 · 현재 모드, 그래프 넷. 강의 `TP_manual/TP_gcs.m` 을 고친 것 — 조종 버튼을 빼고 모드 · 지령을 더함 |
 | `TP_after_run.m` · `TP_stop_thrusters.m` | Run 으로 돌렸을 때 모델 StopFcn 이 부름 |
 | `TP_judge.m` · `TP_report.m` · `TP_plot.m` · `TP_course.m` | 판정 (선체 사각형 접촉 포함) · 보고서 · 그림 · 장애물 기하 |
-| `run_all.sh` · `stop.sh` | 월드 · 배 · 인지 노드 띄우기 / 끄기 |
+| `run_all.sh` · `release.sh` · `stop.sh` | 월드 · 배 · 인지 노드 띄우기 / 배 풀기 (출발선에 놓음) / 끄기 |
+| `tools/run_trials.sh` · `TP_trials.m` | 반복 시행 N 회 → `results/trials/t*` · 집계표 `results/TP_trials.md` |
+| `REPORT.md` · `TP_발표.pptx` | 보고서 (실패 분석 · 재현 절차) · 발표자료 (첫 장 GitHub 주소 · 끝 장 자체 채점표) |
+| `video/TP_run_full.mp4` | 연속 완주 녹화 (가제보 + GCS · 실시간 플롯) |
+| `tools/make_ppt.ps1` | 발표자료를 설치된 PowerPoint 로 다시 만드는 스크립트 (Windows PowerShell) |
 | `perception/` | ROS 2 인지 노드 (파이썬 원본) — `gate_detector.py` (카메라 게이트) · `placard_detector.py` (카메라 도킹 표식) · `search_detector.py` (카메라 탐색 부표 색) · `obstacle_avoider.py` (라이다 회피). `perception/README.md` |
-| `tools/` | 블록 그리기 도우미 — 강의 `_tools` 의 사본 (이 저장소만 받아도 모델이 만들어지게) |
-| `TP_diag.m` · `TP_sweep_pc.m` | 튜닝 기록 — 구간별 헤딩 오차 · 선회 p_c 비교 |
+| `tools/*.m` | 블록 그리기 도우미 20 개 — 강의 `_tools` 에서 `build_tp_models.m` 이 실제로 부르는 것만 가져옴 (이 저장소만 받아도 모델이 만들어지게) |
 
 ## 5. 임무 사슬 (Stateflow 한 장 — Mission 영역 15 상태 + BayPick · TurnPick 영역)
 
@@ -282,7 +321,9 @@ TP_offline_run          % 또는 open_system('TP_0_offline') 후 Run
 | 선수각 게인 | Kp 400 · Kd 200 | Kp 1200 · Kd 600 | 반경 5 m 선회 정상오차 18° (Nr·r / Kp) |
 | 요레이트 D 항 | −Kd·r | Kd·(r_ref − r) + Nr·r_ref | 선회 중 Nr·r 를 미리 줌 |
 | 선수각 지령 | 유도 출력 그대로 | **기준 모델** (2 차, ωn 3 · ζ 1 · 20°/s) → ψ_d · r_d | 게이트 S 자 · 웨이포인트 · 카메라 전환에서 지령이 튀어 D4 7.2°. LOS · 선회 · 회피 모드에서만 (위치유지는 그대로) |
-| 선회 p_c | 0.15 | 0.5 | 0.15 는 네모꼴로 출렁여 부표 2.8 m 까지 (`TP_sweep_pc`) |
+| 게이트 카메라 | — | LOS 선수각 + 0.5 × (카메라 − LOS), 시상수 1 s | 통째로 바꿔 타면 쌍이 깜박일 때 지령이 ±20° 튀어 선미가 부표 0.04 m 까지 |
+| LOS 첫 다리 | 들어선 자리 → 첫 점 | 첫 점이 4 m 안이면 건너뜀 | 출발선에서 1.8 m 밀린 채 시작하자 옆의 출발점을 찾아 +110° 돌다 1 번 게이트 접촉 |
+| 선회 p_c | 0.15 | 0.5 | 0.15 는 네모꼴로 출렁여 부표 2.8 m 까지 |
 | 유지점 | 부표 위 | 부표에서 4 m 이상 | 제자리 회전 시 선체 반경 2.74 m |
 | 도크 이탈 | — | 옆걸음 복귀 → 제자리 서향 | 동향 그대로 LOS 로 돌면 WP1 부표 접촉 |
 | 회피기 | 9 주차 실행 파일 · 2D scan | 자체 파이썬 · 3D 점군 + 기억 | 장애물 윗면이 scan 한 줄 아래 · 2 m 안 사각 |
@@ -307,6 +348,12 @@ TP_offline_run          % 또는 open_system('TP_0_offline') 후 Run
 
 - D4 — 기준 모델을 넣기 전에는 5° 를 넘었음 (게이트 S 자 12.5° · 탐색 6~7°). 넣은 뒤 VRX 2.65° (날 지령 대비로도 5.26°)
 - 자체 회피기(`perception/`)로 바꾼 뒤의 VRX 시행은 아래 칸에 더함
+
+| 판 | 날짜 | 시행 | 완주 | 접촉 | A / B | D4 · D5 · D6 · D7 |
+|---|---|---|---|---|---|---|
+| + 출발 첫 다리 · 게이트 카메라 보정 (최종) | 2026-12-16 | **5 회** | **5/5 · 422.5 ± 1.3 s** | **0** | **40 / 20 (5 회 모두)** | 2.35~2.45° · 0.049 · 0.131~0.137 · 0.28~0.30 |
+
+- 5 회 집계표 — `results/TP_trials.md`. 안 됐던 시행과 고친 것 — `REPORT.md` 5 장
 
 ## 8. 자주 걸리는 곳
 
