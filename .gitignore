@@ -1,0 +1,14 @@
+# 빌드 산출물 — setup / build_tp_models 가 다시 만듦 (요구조건 8-1: 빌드 경로가 박히는 파일은 넣지 않음)
+slprj/
+*.slxc
+*.asv
+*.autosave
++bus_conv_fcns/
+__pycache__/
+*.pyc
+
+# 실행 산출물 — 보고서 · 그림만 남기고 원자료는 넣지 않음
+results/cam/
+results/logs/
+results/*.mat
+results/contacts*.txt
