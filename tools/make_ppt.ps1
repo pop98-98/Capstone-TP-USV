@@ -1,6 +1,6 @@
 #  발표 PPT 만들기 — Windows PowerPoint 를 COM 으로 조종 (설치된 PowerPoint 만 있으면 됨)
 #    powershell -ExecutionPolicy Bypass -File make_ppt.ps1 -Src <TP_solution 폴더> -Work <작업 폴더> -Url <GitHub 주소>
-#    작업 폴더에 TP_run_540p.mp4 · gcs_end.png · map_end.png · frame_dock.png 가 있어야 함 (영상에서 뽑은 것)
+#    작업 폴더에 TP_run_5x.mp4 · poster5x.png · gcs_end.png · map_end.png 가 있어야 함 (영상에서 뽑은 것)
 param([string]$Src, [string]$Work, [string]$Url)
 $ErrorActionPreference = 'Stop'
 
@@ -70,7 +70,7 @@ $g = Text $s 80 200 800 50 "GitHub  $Url" 24 $NAVY 1
 $g.TextFrame.TextRange.Characters(9, $Url.Length).ActionSettings(1).Hyperlink.Address = $Url
 $null = Text $s 60 285 840 140 ("저장소에 들어 있는 것`r" +
   "  •  발표자료  TP_발표.pptx`r" +
-  "  •  녹화영상  video/TP_run_full.mp4  (출발선 → 종료 게이트, 끊지 않은 한 번의 주행 · 가제보 + GCS 화면)`r" +
+  "  •  녹화영상  video/TP_run_5x.mp4 (5 배속) · video/TP_run_full.mp4 (실시간) — 끊지 않은 한 번의 주행`r" +
   "  •  소스코드 원본  Simulink TP_1_vrx.slx · TP_0_offline.slx · build_tp_models.m · setup.m  /  ROS 2  perception/*.py`r" +
   "  •  README  ROS 2 쪽 · Simulink 쪽 실행 방법 · 파일별 기능") 15 (RGB 230 236 248)
 $null = Text $s 60 470 840 30 '발표자 :' 16 (RGB 200 215 240)
@@ -156,20 +156,20 @@ $null = Text $s 490 290 446 230 ("•  노드는 방위 · 색만 냄 — 추력
   "•  실행 : bash run_all.sh 가 가제보와 노드 넷을 함께 띄움") 13
 
 #  ── 7. 녹화 영상 ────────────────────────────────────────────────────────────
-$s = NewSlide '녹화 영상 — 출발선부터 종료 게이트까지 한 번에 (2026-12-16)'
-$v = $s.Shapes.AddMediaObject2((Join-Path $Work 'TP_run_540p.mp4'), 0, -1, 24, 62, 720, 405)
-$v.MediaFormat.SetDisplayPictureFromFile((Join-Path $Work 'frame_dock.png'))
+$s = NewSlide '녹화 영상 (5 배속) — 출발선부터 종료 게이트까지 한 번에'
+$v = $s.Shapes.AddMediaObject2((Join-Path $Work 'TP_run_5x.mp4'), 0, -1, 24, 62, 720, 405)
+$v.MediaFormat.SetDisplayPictureFromFile((Join-Path $Work 'poster5x.png'))
 $null = Text $s 760 62 180 420 ("왼쪽  가제보`r오른쪽  GCS`r`r" +
-  "영상 시각 (실시간)`r" +
-  "0:16  출발 · 게이트 6`r" +
-  "0:55  WP1 위치유지`r" +
-  "1:15  도킹 (옆걸음)`r" +
-  "2:30  탐색 빨강 · 초록 · 노랑`r" +
-  "5:20  WP2 위치유지`r" +
-  "5:57  장애물 구간`r" +
-  "7:40  종료 게이트 · 완주`r`r" +
-  "완주 417.4 s · 접촉 0`r원본  video/TP_run_full.mp4") 12
-$null = Text $s 24 475 720 30 '실시간 플롯 (오른쪽 그래프 넷) 이 주행과 함께 움직임 — 화면을 누르면 재생' 11
+  "영상 시각 (5 배속 · 1 분 41 초)`r" +
+  "0:03  출발 · 게이트 6`r" +
+  "0:11  WP1 위치유지`r" +
+  "0:15  도킹 (옆걸음)`r" +
+  "0:30  탐색 빨강 · 초록 · 노랑`r" +
+  "1:04  WP2 위치유지`r" +
+  "1:11  장애물 구간`r" +
+  "1:32  종료 게이트 · 완주`r`r" +
+  "완주 417.4 s · 접촉 0`r5 배속  video/TP_run_5x.mp4`r실시간 원본  video/TP_run_full.mp4") 12
+$null = Text $s 24 475 720 30 '실제 8 분 25 초를 5 배로 (화면 아래 5배속 표시) · 오른쪽 실시간 플롯이 함께 움직임 — 누르면 재생' 11
 
 #  ── 8. GCS · 실시간 계측 ─────────────────────────────────────────────────────
 $s = NewSlide 'GCS · 실시간 계측 — 위성지도 항적 · 선수방향 · 모드 · 지령 대비 실제'

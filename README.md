@@ -15,7 +15,7 @@ perception/search_detector.py   --/tp/buoy (부표 색 · 선회 방향)-->  Buo
 perception/obstacle_avoider.py  --/vfh/command · /vfh/oa_flag-->  AvoidSeam  (장애물 구간 — 라이다 격자 경로계획)
 ```
 
-**발표자료** `TP_발표.pptx` · **녹화영상** `video/TP_run_full.mp4` · **소스코드** Simulink `TP_1_vrx.slx` (+ `build_tp_models.m` · `setup.m`) · ROS 2 `perception/*.py`
+**발표자료** `TP_발표.pptx` · **녹화영상** `video/TP_run_5x.mp4` (5 배속) · `video/TP_run_full.mp4` (실시간) · **소스코드** Simulink `TP_1_vrx.slx` (+ `build_tp_models.m` · `setup.m`) · ROS 2 `perception/*.py`
 
 | 바로가기 | |
 |---|---|
@@ -35,7 +35,7 @@ perception/obstacle_avoider.py  --/vfh/command · /vfh/oa_flag-->  AvoidSeam  (�
 | 6 | `README.md` | 이 파일 | 있음 |
 | 7 | Simulink 화면 캡처 | `img/` — 최상위 `TP_1_vrx.png` · 유도 `__Guidance` · 제어 `__OuterLoop` · `__InnerLoop` · 추력배분 `__Thrusters` · Stateflow 차트 `__MissionFSM` 외. 다시 뽑기 `TP_export_img` | 있음 |
 | 8 | GCS | `TP_gcs_tp.m` (Run 하면 뜸) · 마지막 화면 `results/gcs_final.png` · 녹화는 9 번 영상 오른쪽 | 있음 |
-| 9 | 연속 완주 녹화 | `video/TP_run_full.mp4` — 왼쪽 가제보 · 오른쪽 GCS, 출발선부터 종료 게이트까지 끊지 않은 한 번 (실시간 8 분 25 초, 2026-12-16 · 완주 417.4 s · 접촉 0) | 있음 |
+| 9 | 연속 완주 녹화 | `video/TP_run_5x.mp4` (5 배속 · 1 분 41 초, 화면에 5배속 표시) · `video/TP_run_full.mp4` (실시간 원본) — 왼쪽 가제보 · 오른쪽 GCS, 출발선부터 종료 게이트까지 끊지 않은 한 번 (실시간 8 분 25 초, 2026-12-16 · 완주 417.4 s · 접촉 0) | 있음 |
 | 10 | 실시간 플롯 녹화 | 같은 영상 — GCS 오른쪽 그래프 넷 (D4~D7 지령 대비 실제) 이 주행과 함께 움직임 | 있음 |
 | 11 | 반복 시행 집계표 (5 회) | `results/TP_trials.md` · 시행별 원자료 `results/trials/t1`~`t5` | 있음 |
 | 12 | 보고서 · 발표 | `REPORT.md` (설계 · 결과 · **실패 분석** · **재현 절차**) · 발표자료 `TP_발표.pptx` (10 장, 끝 장 자체 채점표) | 있음 |
@@ -156,7 +156,7 @@ TP_offline_run          % 또는 open_system('TP_0_offline') 후 Run
 | `run_all.sh` · `release.sh` · `stop.sh` | 월드 · 배 · 인지 노드 띄우기 / 배 풀기 (출발선에 놓음) / 끄기 |
 | `tools/run_trials.sh` · `TP_trials.m` | 반복 시행 N 회 → `results/trials/t*` · 집계표 `results/TP_trials.md` |
 | `REPORT.md` · `TP_발표.pptx` | 보고서 (실패 분석 · 재현 절차) · 발표자료 (첫 장 GitHub 주소 · 끝 장 자체 채점표) |
-| `video/TP_run_full.mp4` | 연속 완주 녹화 (가제보 + GCS · 실시간 플롯) |
+| `video/TP_run_5x.mp4` · `video/TP_run_full.mp4` | 연속 완주 녹화 (가제보 + GCS · 실시간 플롯) — 5 배속 (발표용, PPT 에 들어 있음) · 실시간 원본 |
 | `tools/make_ppt.ps1` | 발표자료를 설치된 PowerPoint 로 다시 만드는 스크립트 (Windows PowerShell) |
 | `perception/` | ROS 2 인지 노드 (파이썬 원본) — `gate_detector.py` (카메라 게이트) · `placard_detector.py` (카메라 도킹 표식) · `search_detector.py` (카메라 탐색 부표 색) · `obstacle_avoider.py` (라이다 회피). `perception/README.md` |
 | `tools/*.m` | 블록 그리기 도우미 20 개 — 강의 `_tools` 에서 `build_tp_models.m` 이 실제로 부르는 것만 가져옴 (이 저장소만 받아도 모델이 만들어지게) |
